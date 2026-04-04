@@ -18,3 +18,7 @@ ignored_warnings_from = ["lib/"]
 # Testing config
 fuzz = { runs = 256 }
 invariant = { runs = 256, depth = 15 }
+
+[rpc_endpoints]
+# Reads from the BASE_RPC_URL environment variable (set in .env, see .env.example).
+base = "${BASE_RPC_URL}"
