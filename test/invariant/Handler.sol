@@ -143,7 +143,7 @@ contract Handler is CommonBase, StdCheats, StdUtils {
     ///      SettlementTestBase._signClaim. Must pass the already-prefixed ethSignedMessageHash
     ///      to vm.sign — NOT the raw keccak hash — because the contract uses
     ///      MessageHashUtils.toEthSignedMessageHash internally before calling ECDSA.recover.
-    function _signClaim(uint256 pk, bytes32 intentId, address _solver) internal returns (bytes memory) {
+    function _signClaim(uint256 pk, bytes32 intentId, address _solver) internal pure returns (bytes memory) {
         bytes32 messageHash = keccak256(abi.encodePacked(intentId, _solver));
         bytes32 ethSignedMessageHash = MessageHashUtils.toEthSignedMessageHash(messageHash);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(pk, ethSignedMessageHash);

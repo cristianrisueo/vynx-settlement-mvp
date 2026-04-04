@@ -4,28 +4,25 @@ set -e
 
 #######################################################################################
 # Script: run_invariants_offline.sh
-# Purpose: Run invariant tests without rate limits via intelligent
-#          rate limiting configuration in Anvil
+# Purpose: Run VynxSettlement invariant tests against a local Anvil fork of Base Mainnet,
+#          throttled to avoid public RPC rate limits.
 #
 # Strategy:
-#   1. Anvil with limited --compute-units-per-second (avoids 429)
-#   2. Cache warmup with integration test
-#   3. Fuzzing with configurable runs
-#   4. Automatic cleanup of processes and temporary files
+#   1. Start Anvil forking Base (BASE_RPC_URL env var, falls back to mainnet.base.org)
+#   2. Warm up the fork cache with a real integration test
+#   3. Run the stateful invariant suite with configurable fuzzer runs
+#   4. Automatic cleanup of Anvil process and temp files
 #
 # Usage:
 #   ./script/run_invariants_offline.sh [options]
 #
 # Options:
-#   -r, --runs <N>       Number of fuzzer runs (default: 32)
-#   -b, --block <N>      Fork block (default: 21792000)
-#   -h, --help           Show help
+#   -r, --runs <N>   Number of fuzzer runs (default: 32)
+#   -h, --help       Show help
 #
 # Examples:
-#   ./script/run_invariants_offline.sh                    # 32 runs, default block
-#   ./script/run_invariants_offline.sh -r 64              # 64 runs
-#   ./script/run_invariants_offline.sh -b 21800000        # Custom block
-#   ./script/run_invariants_offline.sh -r 16 -b 21800000  # Both custom
+#   ./script/run_invariants_offline.sh           # 32 runs, latest Base block
+#   ./script/run_invariants_offline.sh -r 64     # 64 runs
 #######################################################################################
 
 # Navigate to project root (where foundry.toml lives)
@@ -35,20 +32,19 @@ cd "$SCRIPT_DIR/.."
 # Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
 # Default configuration
-ALCHEMY_URL="https://eth-mainnet.g.alchemy.com/v2/YfrbfXNhnCGQkJeTMXPPi"
-FORK_BLOCK="21792000"
+# Forks Base Mainnet; BASE_RPC_URL from environment takes precedence over the public endpoint.
+BASE_URL="${BASE_RPC_URL:-https://mainnet.base.org}"
 ANVIL_PORT="8545"
 ANVIL_RPC="http://127.0.0.1:${ANVIL_PORT}"
 ANVIL_PID=""
 INVARIANT_RUNS=32
 INVARIANT_DEPTH=15
-COMPUTE_UNITS_PER_SECOND=1
+COMPUTE_UNITS_PER_SECOND=10
 REQUEST_TIMEOUT=120000
 STATE_FILE="./anvil_state_temp.json"
 
@@ -59,21 +55,15 @@ while [[ $# -gt 0 ]]; do
             INVARIANT_RUNS="$2"
             shift 2
             ;;
-        -b|--block)
-            FORK_BLOCK="$2"
-            shift 2
-            ;;
         -h|--help)
             echo "Usage: $0 [options]"
             echo ""
             echo "Options:"
-            echo "  -r, --runs <N>    Number of runs (default: 32)"
-            echo "  -b, --block <N>   Fork block (default: 10164266)"
-            echo "  -h, --help        Show this help"
+            echo "  -r, --runs <N>   Number of runs (default: 32)"
+            echo "  -h, --help       Show this help"
             echo ""
             echo "Examples:"
-            echo "  $0 -r 64          # 64 runs"
-            echo "  $0 -b 10200000    # Custom block"
+            echo "  $0 -r 64         # 64 runs"
             exit 0
             ;;
         *)
@@ -87,28 +77,25 @@ done
 TOTAL_CALLS=$((INVARIANT_RUNS * INVARIANT_DEPTH))
 
 # Output functions
-print_info() { echo -e "${BLUE}[INFO]${NC} $1"; }
+print_info()    { echo -e "${BLUE}[INFO]${NC} $1"; }
 print_success() { echo -e "${GREEN}[✓]${NC} $1"; }
-print_error() { echo -e "${RED}[✗]${NC} $1"; }
-print_step() { echo -e "${CYAN}▶${NC} $1"; }
+print_error()   { echo -e "${RED}[✗]${NC} $1"; }
+print_step()    { echo -e "${CYAN}▶${NC} $1"; }
 
-# Automatic cleanup
+# Automatic cleanup of Anvil process and ephemeral files
 cleanup() {
     print_info "Cleaning up..."
 
-    # Kill Anvil
-    if [ ! -z "$ANVIL_PID" ] && kill -0 "$ANVIL_PID" 2>/dev/null; then
+    if [ -n "$ANVIL_PID" ] && kill -0 "$ANVIL_PID" 2>/dev/null; then
         kill "$ANVIL_PID" 2>/dev/null || true
         sleep 1
     fi
     pkill -f "anvil.*$ANVIL_PORT" 2>/dev/null || true
 
-    # Free port
     if lsof -Pi :${ANVIL_PORT} -sTCP:LISTEN -t >/dev/null 2>&1; then
         lsof -ti:${ANVIL_PORT} | xargs kill -9 2>/dev/null || true
     fi
 
-    # Remove temporary files (keep state_file for cache)
     rm -f /tmp/anvil_offline.log /tmp/warmup.log 2>/dev/null || true
 }
 
@@ -117,7 +104,7 @@ trap cleanup EXIT INT TERM
 # Banner
 echo ""
 echo -e "${CYAN}╔════════════════════════════════════════════════════╗${NC}"
-echo -e "${CYAN}║${NC}  ${GREEN}AaveVault Invariant Testing${NC} - Anti-Rate-Limit  ${CYAN}║${NC}"
+echo -e "${CYAN}║${NC}   ${GREEN}VynxSettlement Invariant Testing${NC} — Base L2   ${CYAN}║${NC}"
 echo -e "${CYAN}╚════════════════════════════════════════════════════╝${NC}"
 echo ""
 
@@ -131,19 +118,19 @@ print_success "Foundry available"
 # Show configuration
 echo ""
 print_step "Configuration"
-echo "  Fork: Mainnet block $FORK_BLOCK"
+echo "  Fork:    Base Mainnet (latest block)"
+echo "  RPC:     ${BASE_URL}"
 echo "  Fuzzing: $INVARIANT_RUNS runs × $INVARIANT_DEPTH depth = $TOTAL_CALLS calls"
 echo "  Rate limit: $COMPUTE_UNITS_PER_SECOND CU/s"
 echo ""
 
-# Previous cleanup
+# Previous cleanup (clear any stale Anvil on the port)
 cleanup
 
-# PHASE 1: Start Anvil
-print_step "Starting Anvil with rate limiting..."
+# PHASE 1: Start Anvil forking Base Mainnet at the latest block
+print_step "Starting Anvil (Base Mainnet fork, latest block)..."
 anvil \
-    --fork-url "$ALCHEMY_URL" \
-    --fork-block-number "$FORK_BLOCK" \
+    --fork-url "$BASE_URL" \
     --port "$ANVIL_PORT" \
     --compute-units-per-second "$COMPUTE_UNITS_PER_SECOND" \
     --fork-retry-backoff 2 \
@@ -156,7 +143,7 @@ ANVIL_PID=$!
 
 sleep 5
 
-# Wait for Anvil
+# Wait for Anvil to become responsive
 for i in {1..60}; do
     if curl -s -X POST "$ANVIL_RPC" -H "Content-Type: application/json" \
         --data '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
@@ -173,18 +160,18 @@ done
 
 print_success "Anvil ready (PID: $ANVIL_PID)"
 
-# PHASE 2: Warmup
-print_step "Warming up cache..."
-forge test \
-    --match-path test/integration/FullFlow.t.sol \
-    --match-test "test_E2E_DepositAllocateWithdraw" \
+# PHASE 2: Warm up the Base fork cache via a quick integration test
+print_step "Warming up Base fork cache..."
+BASE_RPC_URL="$ANVIL_RPC" forge test \
+    --match-path "test/integration/FullFlow.t.sol" \
+    --match-test "test_fullHappyPath_lockClaimSolver" \
     --fork-url "$ANVIL_RPC" \
     --silent \
     > /tmp/warmup.log 2>&1 || true
 
 print_success "Cache ready"
 
-# PHASE 3: Invariant tests
+# PHASE 3: Run the stateful invariant suite
 echo ""
 print_step "Running invariant tests ($INVARIANT_RUNS runs)..."
 echo ""
@@ -192,8 +179,8 @@ echo ""
 export FOUNDRY_INVARIANT_RUNS=$INVARIANT_RUNS
 export FOUNDRY_INVARIANT_DEPTH=$INVARIANT_DEPTH
 
-if MAINNET_RPC_URL="$ANVIL_RPC" forge test \
-    --match-path test/invariant/Invariants.t.sol \
+if BASE_RPC_URL="$ANVIL_RPC" forge test \
+    --match-path "test/invariant/Invariants.t.sol" \
     --fork-url "$ANVIL_RPC" \
     -vvv; then
     TEST_EXIT_CODE=0
@@ -207,8 +194,6 @@ if [ $TEST_EXIT_CODE -eq 0 ]; then
     echo -e "${GREEN}╔════════════════════════════════════════════════════╗${NC}"
     echo -e "${GREEN}║${NC}              ${GREEN}✓ TESTS PASSED ✓${NC}                    ${GREEN}║${NC}"
     echo -e "${GREEN}╠════════════════════════════════════════════════════╣${NC}"
-    echo -e "${GREEN}║${NC}  • Solvency: OK                                ${GREEN}║${NC}"
-    echo -e "${GREEN}║${NC}  • Integrity: OK                               ${GREEN}║${NC}"
     echo -e "${GREEN}║${NC}  • Total: $INVARIANT_RUNS runs × $INVARIANT_DEPTH depth = $TOTAL_CALLS calls        ${GREEN}║${NC}"
     echo -e "${GREEN}╚════════════════════════════════════════════════════╝${NC}"
 else

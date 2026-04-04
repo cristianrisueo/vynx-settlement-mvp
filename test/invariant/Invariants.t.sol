@@ -44,12 +44,19 @@ contract InvariantTest is Test {
         string memory rpcUrl = vm.envOr("BASE_RPC_URL", string("https://mainnet.base.org"));
         vm.createSelectFork(rpcUrl);
 
+        // Mark USDC as persistent so Foundry's invariant runner can access it across
+        // any internal fork switches it performs between invariant function evaluations.
+        vm.makePersistent(USDC);
+
         address relayerSigner = vm.addr(RELAYER_PK);
         address agent = makeAddr("agent");
         address solver = makeAddr("solver");
 
         settlement = new VynxSettlement(relayerSigner);
         handler = new Handler(settlement, agent, solver);
+
+        vm.makePersistent(address(settlement));
+        vm.makePersistent(address(handler));
 
         // Restrict the fuzzer to only call handler functions, keeping the action
         // space bounded to the three meaningful state transitions.
