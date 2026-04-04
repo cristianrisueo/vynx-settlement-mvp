@@ -5,6 +5,7 @@ import {SettlementTestBase} from "../SettlementTestBase.sol";
 import {IVynxSettlement} from "../../src/interfaces/IVynxSettlement.sol";
 
 /// @title FuzzTest
+/// @author VynX Protocol
 /// @notice Property-based fuzz tests that probe VynxSettlement with arbitrary inputs.
 ///         Three invariant-style properties are verified:
 ///         1. lockIntent stores state correctly for any valid (intentId, amount) pair.

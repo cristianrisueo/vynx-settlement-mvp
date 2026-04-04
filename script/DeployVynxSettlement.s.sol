@@ -5,6 +5,7 @@ import {Script} from "forge-std/Script.sol";
 import {VynxSettlement} from "../src/core/VynxSettlement.sol";
 
 /// @title DeployVynxSettlement
+/// @author VynX Protocol
 /// @notice Forge deployment script for VynxSettlement on Base Mainnet.
 ///         Reads the deployer key and Relayer signer address from environment variables
 ///         so that no secrets are ever embedded in source code.
@@ -21,6 +22,10 @@ import {VynxSettlement} from "../src/core/VynxSettlement.sol";
 ///        BASE_RPC_URL      — Base Mainnet RPC endpoint; consumed by the Makefile --rpc-url flag
 ///        ETHERSCAN_API_KEY — Basescan API key; consumed by Foundry's --verify flag automatically
 contract DeployVynxSettlement is Script {
+    /// @notice Reads deployment parameters from environment variables, broadcasts a single
+    ///         `VynxSettlement` deployment transaction signed by `PRIVATE_KEY`, and returns
+    ///         the newly deployed contract address for use by the Forge broadcast artefacts.
+    /// @return settlement The deployed `VynxSettlement` contract instance.
     function run() external returns (VynxSettlement settlement) {
         uint256 deployerKey = vm.envUint("PRIVATE_KEY");
         address relayerSigner = vm.envAddress("RELAYER_SIGNER");

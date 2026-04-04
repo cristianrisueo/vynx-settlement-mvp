@@ -5,6 +5,7 @@ import {SettlementTestBase} from "../SettlementTestBase.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /// @title FullFlowIntegrationTest
+/// @author VynX Protocol
 /// @notice End-to-end integration tests simulating realistic settlement scenarios.
 ///         Each test exercises a complete lifecycle: lock → resolve (claim or refund).
 /// @dev Relies on a Base Mainnet fork and the real USDC contract.

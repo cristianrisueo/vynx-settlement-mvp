@@ -9,6 +9,7 @@ import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/Messa
 import {VynxSettlement} from "../../src/core/VynxSettlement.sol";
 
 /// @title Handler
+/// @author VynX Protocol
 /// @notice Invariant test handler for VynxSettlement.
 ///         Wraps every state-changing function with ghost-variable bookkeeping so the
 ///         invariant suite can verify global properties without traversing unbounded storage.
@@ -127,10 +128,16 @@ contract Handler is CommonBase, StdCheats, StdUtils {
     // View helpers (consumed by Invariants.t.sol)
     // =========================================================================
 
+    /// @notice Returns the total number of intent identifiers that have been successfully locked
+    ///         through this handler, including those that were subsequently resolved.
+    /// @return The length of the `lockedIntentIds` array.
     function lockedIntentIdsLength() external view returns (uint256) {
         return lockedIntentIds.length;
     }
 
+    /// @notice Returns the total number of intent identifiers that have been resolved (claimed or
+    ///         refunded) through this handler during the current invariant run.
+    /// @return The length of the `resolvedIntentIds` array.
     function resolvedIntentIdsLength() external view returns (uint256) {
         return resolvedIntentIds.length;
     }
@@ -150,6 +157,9 @@ contract Handler is CommonBase, StdCheats, StdUtils {
         return abi.encodePacked(r, s, v);
     }
 
+    /// @dev Registers `intentId` in the resolved ghost set exactly once.
+    ///      Idempotent: subsequent calls for the same identifier are silently ignored,
+    ///      preventing duplicate entries that would skew the invariant iteration count.
     function _markResolved(bytes32 intentId) internal {
         if (!_intentResolved[intentId]) {
             _intentResolved[intentId] = true;

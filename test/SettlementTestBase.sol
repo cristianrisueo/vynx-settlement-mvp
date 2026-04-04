@@ -7,6 +7,7 @@ import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/Messa
 import {VynxSettlement} from "../src/core/VynxSettlement.sol";
 
 /// @title SettlementTestBase
+/// @author VynX Protocol
 /// @notice Abstract base contract shared by all VynxSettlement test suites.
 ///         Centralises fork setup, actor addresses, key constants, and ECDSA helpers
 ///         so that individual test files contain only assertions.
@@ -53,9 +54,11 @@ abstract contract SettlementTestBase is Test {
     // Setup
     // =========================================================================
 
-    /// @dev Forks Base Mainnet, deploys VynxSettlement, and seeds the agent actor
-    ///      with DEFAULT_AMOUNT USDC plus an unlimited approval for the settlement contract.
-    ///      BASE_RPC_URL must be set in the environment (see .env.example).
+    /// @notice Forks Base Mainnet, deploys a fresh VynxSettlement instance, derives the
+    ///         Relayer signer address from RELAYER_PK, and seeds the agent actor with
+    ///         DEFAULT_AMOUNT USDC plus an unlimited ERC-20 approval for the settlement contract.
+    /// @dev BASE_RPC_URL must be set in the environment (see .env.example); falls back to the
+    ///      public Coinbase Base endpoint when the variable is absent.
     function setUp() public virtual {
         // Prefer an authenticated RPC from the environment for higher rate limits.
         // Falls back to the public Coinbase Base endpoint when BASE_RPC_URL is absent.

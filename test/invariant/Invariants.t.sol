@@ -7,6 +7,7 @@ import {VynxSettlement} from "../../src/core/VynxSettlement.sol";
 import {Handler} from "./Handler.sol";
 
 /// @title InvariantTest
+/// @author VynX Protocol
 /// @notice Stateful invariant suite for VynxSettlement.
 ///         The fuzzer drives the Handler's three action functions and after every sequence
 ///         verifies two global properties that must hold unconditionally:
