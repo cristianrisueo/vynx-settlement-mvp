@@ -66,6 +66,7 @@ For a full description of the component diagram, data flow, and key design decis
 | `make deploy-anvil` | Deploy to a local Anvil node at `http://localhost:8545` (no verification). |
 | `make deploy-testnet` | Deploy to Base Sepolia and verify on Basescan. Requires `BASE_TESTNET_RPC_URL`, `PRIVATE_KEY`, `RELAYER_SIGNER`, `ETHERSCAN_API_KEY`. |
 | `make deploy-mainnet` | Deploy to Base Mainnet and verify on Basescan. Requires `BASE_RPC_URL`, `PRIVATE_KEY`, `RELAYER_SIGNER`, `ETHERSCAN_API_KEY`. |
+| `make slither` | Run Slither static analysis on `src/` (lib filtered). Zero actionable findings as of the last audit — see [docs/SECURITY.md §5](docs/SECURITY.md). |
 
 ---
 

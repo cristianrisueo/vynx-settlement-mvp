@@ -8,7 +8,7 @@
 #   BASE_TESTNET_RPC_URL — Base Testnet (Sepolia) RPC endpoint
 -include .env
 
-.PHONY: build test test-invariants coverage deploy-anvil deploy-testnet deploy-mainnet
+.PHONY: build test test-invariants coverage slither deploy-anvil deploy-testnet deploy-mainnet
 
 build:
 	forge build
@@ -25,6 +25,10 @@ test-invariants:
 
 coverage:
 	forge coverage --report lcov
+
+# Static analysis — filters out third-party library warnings in lib/.
+slither:
+	slither . --filter-paths "lib"
 
 # Deploy to a local Anvil node at http://localhost:8545 (no verification).
 deploy-anvil:
