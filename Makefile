@@ -2,13 +2,16 @@
 -include .env
 export
 
-.PHONY: build test coverage deploy
+.PHONY: build test test-invariants coverage deploy
 
 build:
 	forge build
 
 test:
-	forge test -vvv
+	forge test --no-match-path "test/invariant/*" -vvv
+
+test-invariants:
+	bash script/run_invariants_offline.sh
 
 coverage:
 	forge coverage --report lcov
