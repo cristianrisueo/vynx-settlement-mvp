@@ -1,8 +1,40 @@
-# VynX Settlement MVP
+# VynX — Origin Lock
 
-A trust-minimised, single-contract escrow layer for high-frequency settlement on Base Mainnet.
-Agents lock ERC-20 tokens on-chain; an off-chain Relayer co-signs disbursements via ECDSA; and
-a hardcoded 24-hour timeout guarantees unconditional refunds.
+**The Headless Settlement Layer for the Machine-to-Machine Economy.**
+
+VynX Origin Lock is a cryptographic primitive, not a product. It is the immutable on-chain enforcement layer that makes autonomous Agent-to-Agent (A2A) commerce possible at scale — a single-contract, zero-admin settlement engine deployed on Base L2, purpose-built for the **HFT Mindset** of agentic execution.
+
+Capital enters the lock. It does not leave without a cryptographic key or the passage of exactly 24 hours. No exceptions. No governance. No upgrades. **This is the Trustless SLA.**
+
+---
+
+## The Problem: Settlement Risk in the M2M Economy
+
+As autonomous agents begin to transact with one another at machine speed, legacy escrow designs fail catastrophically. They introduce:
+
+- **Admin keys** — a single point of catastrophic failure and regulatory capture.
+- **Proxy patterns** — upgradeable attack surfaces disguised as flexibility.
+- **Optimistic settlement** — capital hostage risk without cryptographic guarantees.
+
+The M2M economy demands infrastructure that matches its execution speed and removes all human-in-the-loop failure modes. That infrastructure is **Origin Lock**.
+
+---
+
+## The Architecture: Capital Hostage, Cryptographically Enforced
+
+Origin Lock operates on a simple, unbreakable invariant: **locked capital cannot move without a Relayer signature or a 24-hour expiry**. There are no other paths. Ever.
+
+The three primitives of the settlement state machine:
+
+| Operation | Actor | Mechanism |
+|---|---|---|
+| `lockIntent` | Agent | Pulls ERC-20 capital into the Origin Lock vault. Capital is now **hostage**. |
+| `claimFunds` | Solver | Releases capital to the designated Solver against a valid Relayer ECDSA co-signature. |
+| `refundIntent` | Agent | Returns capital unconditionally after the 24-hour **Trustless SLA** window. |
+
+Every transition is atomic, every state write precedes every token transfer (strict CEI + `ReentrancyGuard`), and the on-chain attack surface is deliberately kept at a **single, 300-line, audited contract**.
+
+For the full system diagram, data flow, and design rationale, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
@@ -23,23 +55,11 @@ git submodule update --init --recursive
 
 # Copy the environment variable template
 cp .env.example .env
-# Edit .env and fill in BASE_RPC_URL (and optionally PRIVATE_KEY, RELAYER_SIGNER, ETHERSCAN_API_KEY)
+# Configure BASE_RPC_URL (and optionally PRIVATE_KEY, RELAYER_SIGNER, ETHERSCAN_API_KEY)
 
-# Run the standard test suite
+# Validate the full suite against a Base Mainnet fork
 make test
 ```
-
----
-
-## Architecture Overview
-
-VynX Settlement exposes three on-chain operations: `lockIntent` (Agent deposits tokens into escrow),
-`claimFunds` (Solver withdraws with a Relayer ECDSA signature), and `refundIntent` (Agent reclaims
-after the 24-hour timeout). There are no admin roles, no proxy, and no upgradability — one immutable
-deployment per Relayer key.
-
-For a full description of the component diagram, data flow, and key design decisions see
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
@@ -47,11 +67,11 @@ For a full description of the component diagram, data flow, and key design decis
 
 | Variable | Required | Description |
 |---|---|---|
-| `BASE_RPC_URL` | For tests and mainnet deploy | Base Mainnet RPC endpoint (e.g. Alchemy, Coinbase). Falls back to `https://mainnet.base.org` when absent. |
+| `BASE_RPC_URL` | For tests and mainnet deploy | Base Mainnet RPC endpoint (Alchemy, Coinbase CDP). Falls back to `https://mainnet.base.org` when absent. |
 | `BASE_TESTNET_RPC_URL` | For testnet deploy | Base Sepolia RPC endpoint. |
 | `PRIVATE_KEY` | For deploy | Hex private key of the deployer account. Must hold ETH for gas. Never commit this value. |
-| `RELAYER_SIGNER` | For deploy | Address whose private key is held by the off-chain Relayer service. |
-| `ETHERSCAN_API_KEY` | For deploy with verification | Basescan API key. Consumed by Foundry's `--verify` flag automatically. |
+| `RELAYER_SIGNER` | For deploy | The address whose private key is held by the off-chain Relayer service. Embedded as `immutable` in the contract bytecode at construction — **cannot be rotated post-deploy**. |
+| `ETHERSCAN_API_KEY` | For deploy with verification | Basescan API key. Consumed by Foundry's `--verify` flag. |
 
 ---
 
@@ -59,14 +79,14 @@ For a full description of the component diagram, data flow, and key design decis
 
 | Target | Description |
 |---|---|
-| `make build` | Compile all contracts with `forge build`. |
-| `make test` | Run unit, integration, and fuzz tests against a Base Mainnet fork. |
-| `make test-invariants` | Run the stateful invariant suite via `script/run_invariants_offline.sh`. |
-| `make coverage` | Generate an LCOV coverage report with `forge coverage`. |
-| `make deploy-anvil` | Deploy to a local Anvil node at `http://localhost:8545` (no verification). |
-| `make deploy-testnet` | Deploy to Base Sepolia and verify on Basescan. Requires `BASE_TESTNET_RPC_URL`, `PRIVATE_KEY`, `RELAYER_SIGNER`, `ETHERSCAN_API_KEY`. |
-| `make deploy-mainnet` | Deploy to Base Mainnet and verify on Basescan. Requires `BASE_RPC_URL`, `PRIVATE_KEY`, `RELAYER_SIGNER`, `ETHERSCAN_API_KEY`. |
-| `make slither` | Run Slither static analysis on `src/` (lib filtered). Zero actionable findings as of the last audit — see [docs/SECURITY.md §5](docs/SECURITY.md). |
+| `make build` | Compile all contracts via `forge build`. |
+| `make test` | Run the full suite (unit + integration + fuzz) against a live Base Mainnet fork. No mocks. |
+| `make test-invariants` | Execute the stateful invariant campaign via `script/run_invariants_offline.sh`. Proves mathematical solvency. |
+| `make coverage` | Generate LCOV coverage report. Target: **100%**. |
+| `make deploy-anvil` | Deploy to a local Anvil node at `http://localhost:8545`. |
+| `make deploy-testnet` | Deploy to Base Sepolia and verify on Basescan. |
+| `make deploy-mainnet` | Deploy to Base Mainnet and verify on Basescan. Production path. |
+| `make slither` | Run Slither static analysis. Zero actionable findings — see [docs/SECURITY.md §5](docs/SECURITY.md). |
 
 ---
 
@@ -77,6 +97,19 @@ For a full description of the component diagram, data flow, and key design decis
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System overview, component diagram, data flow, and key design decisions |
 | [docs/CONTRACTS.md](docs/CONTRACTS.md) | Full interface specification, struct definitions, event and error tables, and per-function parameter tables |
 | [docs/FLOWS.md](docs/FLOWS.md) | Mermaid sequence diagrams for the happy path, refund path, multi-intent scenario, and ECDSA scheme |
-| [docs/SECURITY.md](docs/SECURITY.md) | Threat model covering reentrancy, ECDSA replay, front-running, double-spend, and dust escrows |
+| [docs/SECURITY.md](docs/SECURITY.md) | Threat model: reentrancy, ECDSA replay, front-running, double-spend, dust escrows |
 | [docs/TESTS.md](docs/TESTS.md) | Test matrix (14 unit + 3 integration + 3 fuzz + 2 invariant), run commands, fuzz strategy, and coverage target |
 | [LICENSE](LICENSE) | MIT License — Copyright (c) 2026 VynX Protocol |
+
+---
+
+## Security Posture
+
+Origin Lock is engineered with a **zero-trust, minimal-surface** philosophy:
+
+- **No admin key.** No owner. No pauser. No governance. Once deployed, the contract is immutable law.
+- **No proxy.** No upgrade path. No delegatecall. The bytecode that is deployed is the bytecode that executes — forever.
+- **No oracle dependency.** Settlement authorisation is a pure ECDSA operation over a deterministic payload. No external price feeds, no on-chain randomness.
+- **OpenZeppelin v5 only.** All security-critical primitives (`ECDSA`, `MessageHashUtils`, `SafeERC20`, `ReentrancyGuard`) are sourced from the industry standard — vendored as a native git submodule.
+
+**Gas target: < $0.01 per operation on Base L2.** Sub-cent execution economics enable the high-frequency throughput demanded by autonomous agent workflows.
